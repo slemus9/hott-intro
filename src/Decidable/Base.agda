@@ -300,6 +300,48 @@ function-nat-families {P} {Q} m decide-p decide-q up =
     f : ∀ x -> (m + 1) ≤ x -> P x -> Q x
     f x l = ex-falso ∘ (after-m x l)
 
+nat-decidable-sigma : {P : Nat -> Type} (m : Nat)
+  -> decidable-family P
+  -> decidable (Σ Nat λ x -> (m ≤ x) × (P x))
+  -> decidable (Σ Nat P)
+nat-decidable-sigma m dec-P (inl (x , (_ , px))) = inl (x , px)
+nat-decidable-sigma zero dec-P (inr f) = inr λ{(x , px) -> f (x , (0≤n , px))}
+nat-decidable-sigma {P} (suc m) dec-P (inr f) with dec-P zero 
+... | inl p0 = inl (0 , p0)
+... | inr not-p0 = result where
+  ind-hyp : decidable (Σ Nat λ x -> P (suc x))
+  ind-hyp = nat-decidable-sigma m 
+    (λ x -> dec-P (suc x))
+    (inr λ{(x , (m-leq-x , px)) -> f (suc x , (s≤s m-leq-x , px))})
+
+  not-P-x : ¬ (Σ Nat λ x -> P (suc x)) -> ¬ (Σ Nat P)
+  not-P-x f (zero , p0) = not-p0 p0
+  not-P-x f (suc x , px) = f (x , px)
+
+  result : decidable (Σ Nat P)
+  result with ind-hyp
+  ... | inl (x , px) = inl (suc x , px)
+  ... | inr f = inr (not-P-x f)
+
+{-
+  Exercise 8.10.1
+
+  If we can decide that (Σ Nat λ x -> (m ≤ x) × (P x)), then we can decide that (Σ Nat P)
+
+  Since m is an upper bound, we already know that all x greater than m do not satisfy predicate P. That is:
+
+  ∀ x -> m < x -> ¬ (P x)
+
+  Therefore, we conclude that ¬ (Σ Nat λ x -> (suc m ≤ x) × (P x))
+-}
+nat-decidable-sigma-bounded : {P : Nat -> Type} (m : Nat)
+  -> decidable-family P
+  -> is-upper-bound P m
+  -> decidable (Σ Nat P)
+nat-decidable-sigma-bounded {P} m dec-P upper = nat-decidable-sigma (suc m) dec-P (inr not-P-x) where
+  not-P-x : ¬ (Σ Nat λ x -> (suc m ≤ x) × (P x))
+  not-P-x (x , (m-leq-x , px)) = upper-bound-to-complement m upper x (Less.from-leq-pred m-leq-x) px
+
 ------------------------
 -- Boolean Reflection --
 ------------------------
